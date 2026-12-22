@@ -5,6 +5,13 @@ terraform {
       version = "~> 5.0"
     }
   }
+   backend "s3" {
+    bucket       = "ration-dabba"
+    key          = "vpc-infra/terraform.tfstate"
+    region       = "eu-west-3"
+    encrypt      = true
+    use_lockfile = true # Enables S3 native state locking (no DynamoDB needed)
+  }
 }
 
 provider "aws" {
