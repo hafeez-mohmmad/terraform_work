@@ -8,10 +8,10 @@ terraform {
 }
 
 provider "aws" {
-  region = "eu-west-3"
+  region = var.region
 }
 
-# Fetch latest Ubuntu 24.04 LTS AMI in eu-west-3
+# Fetch latest Ubuntu 24.04 LTS AMI
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -28,12 +28,12 @@ data "aws_ami" "ubuntu" {
 }
 
 resource "aws_vpc" "example_vpc" {
-  cidr_block           = "10.0.0.0/16"
+  cidr_block           = var.vpc_cidr
   instance_tenancy     = "default"
   enable_dns_hostnames = true
 
   tags = {
-    Name = "example_vpc"
+    Name = var.vpc_name
   }
 }
 
@@ -47,22 +47,22 @@ resource "aws_internet_gateway" "hz-ig" {
 
 resource "aws_subnet" "pvt-hz-net" {
   vpc_id            = aws_vpc.example_vpc.id
-  availability_zone = "eu-west-3a"
-  cidr_block        = "10.0.2.0/24"
+  availability_zone = var.priv_subnet_az
+  cidr_block        = var.priv_subnet_cidr
 
   tags = {
-    Name = "pvt-hz-net"
+    Name = var.priv_subnet_name
   }
 }
 
 resource "aws_subnet" "pub-hz-net" {
   vpc_id                  = aws_vpc.example_vpc.id
-  availability_zone       = "eu-west-3b"
-  cidr_block              = "10.0.1.0/24"
+  availability_zone       = var.pub_subnet_az
+  cidr_block              = var.pub_subnet_cidr
   map_public_ip_on_launch = true
 
   tags = {
-    Name = "pub-hz-net"
+    Name = var.pub_subnet_name
   }
 }
 
@@ -126,7 +126,7 @@ resource "aws_security_group" "pub_sg" {
   vpc_id      = aws_vpc.example_vpc.id
 
   ingress {
-    description = "SSH access (Restrict this CIDR to your IP in production)"
+    description = "SSH access"
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
@@ -180,23 +180,23 @@ resource "aws_security_group" "priv-sg" {
 
 resource "aws_instance" "open_web" {
   ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t2.medium"
+  instance_type          = var.public_instance_type
   subnet_id              = aws_subnet.pub-hz-net.id
   vpc_security_group_ids = [aws_security_group.pub_sg.id]
 
   tags = {
-    Name = "open_web"
+    Name = var.public_instance_name
   }
 }
 
 resource "aws_instance" "private_web" {
   ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t2.micro"
+  instance_type          = var.private_instance_type
   subnet_id              = aws_subnet.pvt-hz-net.id
   vpc_security_group_ids = [aws_security_group.priv-sg.id]
 
   tags = {
-    Name = "private_web"
+    Name = var.private_instance_name
   }
 }
 
